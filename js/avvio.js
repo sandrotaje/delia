@@ -2,7 +2,7 @@
 const GAMES = [zip,popit,carota];
 let idx = 0, old = null, slide = 1, dir = 1;
 try{ idx = clamp(parseInt(localStorage.getItem('gioco'))||0,0,GAMES.length-1); }catch(e){}
-if(['#cucina','#pannolino'].includes(location.hash)) idx = GAMES.indexOf(carota);   // scorciatoia per provare subito la cucina o il cambio
+if(['#cucina','#bagnetto','#pannolino'].includes(location.hash)) idx = GAMES.indexOf(carota);   // scorciatoia per provare subito la cucina o il cambio
 cur = GAMES[idx];
 function resize(){
   const d = Math.min(devicePixelRatio||1,2);

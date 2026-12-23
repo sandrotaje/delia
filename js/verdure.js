@@ -33,7 +33,7 @@ const carota = (()=>{
     const c=sl.map(s=>[s.a/R,s.b/R]).filter(q=>!(V.cap&&q[1]>V.l*V.cap)).map(q=>({q,r:Math.max(V.r(q[0]/V.l),V.r(q[1]/V.l),V.r((q[0]+q[1])/2/V.l))})).sort((a,b)=>(estremo(a.q)-estremo(b.q))||b.r-a.r), n=c.filter(o=>!estremo(o.q)).length||c.length, k=n?[0,Math.floor(n*.3),Math.floor(n*.6)]:[]; const p=k.map(i=>{ let [a,b]=c[i].q; const m=(a+b)/2, d=Math.min(b-a,.5)/2; return [m-d,m+d]; }); raccolte[vi]={v:vi,p:p.length?p:ESEMPIO[vi].p}; salva(); }
   function passa(fn){ if(!trans) trans={t:0,fn}; }
   function inCucina(rac){ segs=[]; sl=[]; cutting=null; held=null; phase='cucina'; luogo=cucina; cucina.inizia(rac); }
-  function stanza(q){ segs=[]; sl=[]; phase='cucina'; luogo=q; q.inizia(); }   // le scene dopo il taglio
+  function stanza(q,da){ segs=[]; sl=[]; phase='cucina'; luogo=q; q.inizia(da); }   // le scene dopo il taglio
   const rad = s=>R*V.r(clamp(s/L,0,1));
   const axisY = s=>R*V.y+s*Math.sin(TILT)*1.02;
   const wx = (q,s)=>(s-L/2)*ax[0]+q.off;
@@ -45,11 +45,11 @@ const carota = (()=>{
 
   function fresh(){ vi=(vi+1)%VERDURE.length; V=VERDURE[vi]; L=R*V.l; segs=[{a:0,b:L,off:0,v:0,flash:9}]; sl=[]; leaf=null; roll=0; phase='arriva'; pt=0; cutting=null; nCut=0; free=true; lastS=null; juice=[]; }
   function resize(){
-    cucina.resize(); pannolino.resize();
+    cucina.resize(); bagnetto.resize(); pannolino.resize();
     const old=R; R=W>H?Math.min(W*.1,H*.155):Math.min(W*.155,H*.115); L=R*V.l; ox=cx-R*.3; oy=W>H?H*.5:H*.45;
     { const px=ax[0]*ca, py=-ax[1]*cb-ax[0]*sa*sb; AN=Math.atan2(py,px); LEN=Math.hypot(px,py); QR=Math.abs(-ax[0]*sa*cb+ax[1]*sb); }
     for(const q of segs){ q.a*=R/old; q.b*=R/old; q.off*=R/old; } for(const s of sl){ s.a*=R/old; s.b*=R/old; if(s.g) place(s); s.t=9; }
-    juice=[]; spots=[]; marks=[]; cutting=null; id=null; held=null; kn={x:cx,y:H,l:1,o:0}; if(!segs.length&&!sl.length&&phase!=='cucina'){ if(location.hash==='#cucina') inCucina(ESEMPIO); else if(location.hash==='#pannolino') stanza(pannolino); else if(raccolte.length===VERDURE.length) inCucina(raccolte); else fresh(); }
+    juice=[]; spots=[]; marks=[]; cutting=null; id=null; held=null; kn={x:cx,y:H,l:1,o:0}; if(!segs.length&&!sl.length&&phase!=='cucina'){ if(location.hash==='#cucina') inCucina(ESEMPIO); else if(location.hash==='#bagnetto') stanza(bagnetto); else if(location.hash==='#pannolino') stanza(pannolino); else if(raccolte.length===VERDURE.length) inCucina(raccolte); else fresh(); }
   }
   // punto valido più vicino: niente fettine troppo sottili
   function choose(x,y){
