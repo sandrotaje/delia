@@ -1,4 +1,4 @@
-# La grande zip
+# Delia
 
 Tre giochi da toccare per bimbi di 2-3 anni, senza testi, punteggi o pubblicità.
 
@@ -6,7 +6,7 @@ Tre giochi da toccare per bimbi di 2-3 anni, senza testi, punteggi o pubblicità
 - **Pop it**: bolle di silicone arcobaleno da schiacciare
 - **Verdure**: carota, cetriolo, pomodoro e melanzana da affettare e mettere nella ciotola; poi si versano in padella, si fanno saltare, si mettono nel piatto e si danno da mangiare a un bebè, a cui alla fine si fa il bagnetto e si cambia il pannolino
 
-**Gioca:** https://sandrotaje.github.io/la-grande-zip/
+**Gioca:** https://sandrotaje.github.io/delia/
 
 ## Installarlo sul tablet
 
