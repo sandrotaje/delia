@@ -9,7 +9,7 @@ const cucina = (()=>{
 
   let fase='versa', t=0, idle=0, id=null, fx=0, fy=0, px=0, py=0, hint=9, moved=0;
   let ciotole=[], P=[], presa=null, pan={x:0,y:0,vx:0,vy:0,a:0,j:0,jv:0,fly:0}, piatto={k:0,v:0,j:0,jv:0};
-  let fuoco=1, vamp=0, sfr=0, vapore=[], stelle=[], briciole=[], pronto=false, nVersi=0;
+  let fuoco=1, vamp=0, sfr=0, vapore=[], stelle=[], nubi=[], briciole=[], pronto=false, nVersi=0;
   let bimbo={m:0,mast:0,gonf:0,sx:0,sy:0,j:0,jv:0,felice:0,n:0}, finito=null, mostrato={};
   let S={};
   const cotta = ()=>P.length?P.reduce((s,p)=>s+Math.min(1,p.cook),0)/P.length:0;
@@ -25,7 +25,7 @@ const cucina = (()=>{
     if(fase==='versa'||fase==='salta'){ pan.x=S.hx; pan.y=S.hy; }
   }
   function inizia(rac){
-    P=[]; presa=null; id=null; pronto=false; finito=null; vapore=[]; stelle=[]; briciole=[]; nVersi=0; fuoco=1; mostrato={};
+    P=[]; presa=null; id=null; pronto=false; finito=null; vapore=[]; stelle=[]; nubi=[]; briciole=[]; nVersi=0; fuoco=1; mostrato={};
     ciotole=rac.map((c,i)=>({v:c.v,i,pezzi:c.p.map((q,k)=>({v:c.v,a:q[0],b:q[1],k,cook:0,ang:0,va:0,dir:Math.random()*TAU,h:0,w:0,vx:0,vz:0,x:0,z:0,aria:0,seed:Math.random()*9})),x:0,y:0,a:0,j:0,jv:0,vuota:false,via:0,versa:-1}));
     pan={x:0,y:0,vx:0,vy:0,a:0,j:0,jv:0,fly:0}; piatto={k:0,v:0,j:0,jv:0}; bimbo={m:0,mast:0,gonf:0,sx:0,sy:0,j:0,jv:0,felice:0,n:0};
     vai('versa'); misure();
@@ -70,7 +70,7 @@ const cucina = (()=>{
   const sopra=(x,y,k)=>Math.abs(x-S.hx)<S.r*k&&y>S.hy-S.r*1.9&&y<S.hy+S.r*.8;
   function versa(c){ c.versa=0; if(presa===c) presa=null; note([420,260],0,.18,.18); }
   function impiatta(){ pan.fly=1; pan.ft=0; pan.fx=pan.x; pan.fy=pan.y; presa=null; note([420,260],0,.18,.18); }
-  const bocca=()=>[S.bx+bimbo.sx*S.br*.06,S.by+S.br*.42+bimbo.sy*S.br*.05];
+  const bocca=()=>[S.bx+bimbo.sx*S.br*.06,S.by+S.br*(bebe.BOCCA+.01)+bimbo.sy*S.br*.05];
   const vicino=p=>{ const b=bocca(); return Math.hypot(p.X-b[0],p.Y-b[1])/(S.br*.5); };
   function mangia(p){
     p.mangiato=true; p.presa=false; if(presa===p) presa=null; bimbo.n++; bimbo.mast=1.25; bimbo.gonf=1; bimbo.jv+=7; p.eat=0; p.x0=p.X; p.y0=p.Y; idle=0; buzz([15,40,15,40,15]);
@@ -86,6 +86,7 @@ const cucina = (()=>{
     t+=dt; idle+=dt; hint+=dt; vamp*=Math.exp(-dt*3);
     if(fase==='versa') aggVersa(dt); else if(fase==='tavola') aggTavola(dt); if(fase!=='tavola') aggPadella(dt);
     for(const v of vapore){ v.t+=dt*.8; v.y-=S.r*.75*dt; v.x+=Math.sin(v.t*5+v.d)*S.r*.12*dt; } vapore=vapore.filter(v=>v.t<1);
+    for(const n of nubi){ n.t+=dt*.55; n.y-=S.br*.5*dt; } nubi=nubi.filter(n=>n.t<1);
     for(const s of stelle){ s.t+=dt*1.1; s.vy+=S.r*3*dt; s.x+=s.vx*dt; s.y+=s.vy*dt; } stelle=stelle.filter(s=>s.t<1);
     for(const b of briciole){ if(b.d>0){ b.d-=dt; continue; } b.t+=dt; b.vy+=S.br*9*dt; b.x+=b.vx*dt; b.y+=b.vy*dt; } briciole=briciole.filter(b=>b.t<1.2);
     if(idle>HINT_AFTER&&!presa&&!pronto&&finito===null){ idle=0; hint=0; }
@@ -167,8 +168,13 @@ const cucina = (()=>{
     const vuole=b.mast>0?0:presa?clamp(1.5-vic*.32,.25,1):0; b.m+=(vuole-b.m)*(1-Math.exp(-dt*13));
     const g0=presa?[presa.X,presa.Y]:hint<1.5?guidaPos():[S.tx,S.ty]; const ex=g0[0]-S.bx, ey=g0[1]-S.by, d=Math.hypot(ex,ey)||1, f=1-Math.exp(-dt*9); b.sx+=(ex/d*Math.min(1,d/S.br)-b.sx)*f; b.sy+=(ey/d*Math.min(1,d/S.br)-b.sy)*f;
     if(finito!==null){ const w=finito; finito+=dt; if(w<1.7&&finito>=1.7){ b.felice=9; b.jv+=9; confetti(S.bx,S.by,30,['#ffd23f','#ff8b22','#5fd36c','#ff5964','#ffffff']); [523,659,784,1047,1319].forEach((f,i)=>note([f],i*.1,.5,.22,'triangle')); buzz([20,40,20,40,40]); }
-      if(finito>1.7&&finito<4.6&&Math.random()<dt*7) stelle.push({cuore:true,x:S.bx+(Math.random()-.5)*S.br*2.6,y:S.by+S.br*(.2-Math.random()),vx:0,vy:-S.r*1.8,t:0,r:S.br*(.1+Math.random()*.1)});
-      if(finito>5&&fase==='tavola'){ fase='fine'; carota.passa(()=>carota.ricomincia()); } }
+      if(finito>1.7&&finito<3.6&&Math.random()<dt*7) stelle.push({cuore:true,x:S.bx+(Math.random()-.5)*S.br*2.6,y:S.by+S.br*(.2-Math.random()),vx:0,vy:-S.r*1.8,t:0,r:S.br*(.1+Math.random()*.1)});
+      // pancia piena... e arriva la cacca
+      const poi=(q)=>w<q&&finito>=q;
+      if(poi(3.9)){ b.felice=0; note([70,95,60,88],0,.6,.35); note([64,90,58],.7,.5,.3); buzz([40,60,40]); }
+      if(poi(5.5)){ bebe.prot(1); b.jv+=8; for(let i=0;i<9;i++) nubi.push({x:S.bx+(Math.random()-.5)*S.br*1.6,y:S.tav-S.br*.1,t:-i*.05,d:Math.random()*9}); }
+      if(poi(7)){ bebe.risata(); b.felice=9; b.jv+=5; }
+      if(finito>8.2&&fase==='tavola'){ fase='fine'; carota.passa(()=>carota.stanza(pannolino)); } }
   }
 
   // ---------- disegno ----------
@@ -239,30 +245,20 @@ const cucina = (()=>{
 
   // ---------- il bimbo ----------
   function disBimbo(){
-    const r=S.br, b=bimbo, m=calm?0:1, mast=b.mast>0&&b.mast<1.13?Math.sin(b.mast*23):0, lieto=b.felice>0, salto=finito>1.7?Math.abs(Math.sin(finito*7))*r*.12*m:0;
-    const x=S.bx, y=S.by-salto; g.save();
-    // corpo e bavaglino
-    g.fillStyle='#ffb52e'; g.beginPath(); g.moveTo(x-r*1.18,S.tav+r*.2); g.bezierCurveTo(x-r*1.12,y+r*1.12,x-r*.6,y+r*1.02,x,y+r*1.02); g.bezierCurveTo(x+r*.6,y+r*1.02,x+r*1.12,y+r*1.12,x+r*1.18,S.tav+r*.2); g.fill(); g.save(); g.clip(); g.fillStyle='#ffd06b'; for(let q=y+r*1.12;q<S.tav+r*.3;q+=r*.26) g.fillRect(x-r*1.3,q,r*2.6,r*.12); g.restore();
-    g.fillStyle='#e9ae80'; box(x-r*.2,y+r*.72,r*.4,r*.42,r*.16); g.fill();
-    g.fillStyle='#fff'; g.beginPath(); g.moveTo(x-r*.44,y+r*1.02); g.quadraticCurveTo(x,y+r*1.24,x+r*.44,y+r*1.02); g.quadraticCurveTo(x+r*.62,y+r*1.75,x,y+r*1.8); g.quadraticCurveTo(x-r*.62,y+r*1.75,x-r*.44,y+r*1.02); g.fill(); star(x,y+r*1.46,r*.16,'#ff7a8a');
-    // testa
-    g.translate(x+b.sx*r*.035,y+b.sy*r*.03+r*.9); g.rotate((presa?b.sx*.05:Math.sin(time*1.3)*.018*m)); g.scale(1+b.j*.045,1-b.j*.055); g.translate(0,-r*.9);
-    const pelle='#f7c9a0', scura='#eab183', capelli='#6b3f22', px=b.sx*r*.07, py=b.sy*r*.06;
-    g.fillStyle=capelli; g.beginPath(); g.arc(0,-r*.12,r*1.04,Math.PI*.96,Math.PI*2.04); g.fill(); for(const s of [-1,1]){ dot(s*r*.98,r*.1,r*.19,scura); dot(s*r*.98,r*.07,r*.19,pelle); dot(s*r*.98,r*.08,r*.09,scura); }
-    const gu=b.gonf*r*.07*(1+mast*.35); g.fillStyle=pelle; g.beginPath(); g.moveTo(0,-r*.86); g.bezierCurveTo(r*.66,-r*.86,r*.94,-r*.45,r*.94,0); g.bezierCurveTo(r*.94+gu,r*.5,r*.62+gu,r*.9+mast*r*.03,0,r*.92+mast*r*.045+b.m*r*.05); g.bezierCurveTo(-r*.62-gu,r*.9+mast*r*.03,-r*.94-gu,r*.5,-r*.94,0); g.bezierCurveTo(-r*.94,-r*.45,-r*.66,-r*.86,0,-r*.86); g.fill();
-    // ciuffo
-    g.fillStyle=capelli; g.beginPath(); g.moveTo(-r*.97,-r*.06); g.bezierCurveTo(-r*1.12,-r*.8,-r*.6,-r*1.2,0,-r*1.17); g.bezierCurveTo(r*.65,-r*1.2,r*1.12,-r*.75,r*.97,-r*.06); g.bezierCurveTo(r*.9,-r*.36,r*.74,-r*.5,r*.58,-r*.58); g.bezierCurveTo(r*.42,-r*.42,r*.18,-r*.42,r*.06,-r*.6); g.bezierCurveTo(-r*.1,-r*.38,-r*.42,-r*.36,-r*.52,-r*.55); g.bezierCurveTo(-r*.74,-r*.46,-r*.9,-r*.34,-r*.97,-r*.06); g.fill(); g.strokeStyle=capelli; g.lineWidth=r*.09; g.lineCap='round'; g.beginPath(); g.moveTo(-r*.02,-r*1.12); g.quadraticCurveTo(-r*.05,-r*1.36,r*.16,-r*1.34); g.moveTo(r*.05,-r*1.12); g.quadraticCurveTo(r*.12,-r*1.26,r*.26,-r*1.22); g.stroke(); g.strokeStyle='#8a5734'; g.lineWidth=r*.05; g.beginPath(); g.arc(-r*.05,-r*.1,r*.92,3.9,4.55); g.stroke();
-    // guance, occhi, sopracciglia
-    g.globalAlpha=.5; for(const s of [-1,1]) ell(s*r*.56+px*.6,r*.3+py*.5,r*.17,r*.12,'#ff8f8a'); g.globalAlpha=1;
-    const chiusi=lieto||(b.mast>0&&b.mast<.75), batte=time%3.9<.12; for(const s of [-1,1]){ const ox=s*r*.36+px, oy=-r*.02+py; g.strokeStyle='#3a2418'; g.lineWidth=r*.065; if(chiusi){ g.beginPath(); g.arc(ox,oy+r*.06,r*.14,1.1*Math.PI,1.9*Math.PI); g.stroke(); } else if(batte){ g.beginPath(); g.moveTo(ox-r*.13,oy); g.lineTo(ox+r*.13,oy); g.stroke(); } else { ell(ox,oy,r*.165,r*.2,'#fff'); ell(ox+b.sx*r*.055,oy+b.sy*r*.065,r*.115,r*.14,'#3a2418'); dot(ox+b.sx*r*.055-r*.035,oy+b.sy*r*.065-r*.05,r*.042,'#fff'); }
-      g.strokeStyle='#5a331b'; g.lineWidth=r*.05; const su=(b.m*.08+(lieto?.05:0))*r; g.beginPath(); g.moveTo(ox-r*.13,oy-r*.29-su+(s<0?r*.03:0)); g.quadraticCurveTo(ox,oy-r*.37-su,ox+r*.13,oy-r*.29-su+(s>0?r*.03:0)); g.stroke(); }
-    g.strokeStyle=scura; g.lineWidth=r*.06; g.beginPath(); g.arc(px*1.3,r*.2+py,r*.07,.1*Math.PI,.9*Math.PI); g.stroke();
-    // bocca
-    const bx=px*.9, by=r*.45+py*.7; if(b.m>.06||finito>1.7){ const k=finito>1.7?.75:b.m, w=r*(.19+.13*k), h=r*(.05+.26*k); g.save(); g.beginPath(); if(finito>1.7){ g.moveTo(bx-w,by-h*.4); g.quadraticCurveTo(bx,by-h*.15,bx+w,by-h*.4); g.quadraticCurveTo(bx+w*.8,by+h,bx,by+h); g.quadraticCurveTo(bx-w*.8,by+h,bx-w,by-h*.4); } else g.ellipse(bx,by,w,h,0,0,TAU); g.fillStyle='#7c2030'; g.fill(); g.clip(); ell(bx,by+h*.85,w*.8,h*.62,'#ff7f8e'); g.fillStyle='#fff'; box(bx-w*.62,by-h*1.05,w*1.24,h*.42,h*.12); g.fill(); g.restore(); }
-    else if(b.mast>.12){ g.strokeStyle='#a34a3c'; g.lineWidth=r*.06; g.beginPath(); g.moveTo(bx-r*.11,by+mast*r*.02); g.quadraticCurveTo(bx+mast*r*.06,by+r*.05+mast*r*.04,bx+r*.11,by-mast*r*.02); g.stroke(); }
-    else { g.strokeStyle='#a34a3c'; g.lineWidth=r*.06; g.beginPath(); g.arc(bx,by-r*.1,r*.2,.17*Math.PI,.83*Math.PI); g.stroke(); }
-    g.restore();
+    const r=S.br, b=bimbo, m=calm?0:1, f=finito, sforzo=f>3.9&&f<5.5, mast=b.mast>0&&b.mast<1.13?Math.sin(b.mast*23):0, festa=f>1.7&&f<3.9, salto=festa?Math.abs(Math.sin(f*7))*r*.12*m:0, trema=sforzo?Math.sin(time*46)*r*.016*m:0;
+    const x=S.bx+trema, y=S.by-salto;
+    // seggiolone
+    g.fillStyle='#3fae9f'; box(S.bx-r*1.06,S.by-r*.5,r*2.12,H,r*.7); g.fill(); g.fillStyle='#6fd6c4'; box(S.bx-r*.98,S.by-r*.58,r*1.96,H,r*.66); g.fill(); for(const d of [-.55,.55]) dot(S.bx+d*r,S.by+r*.98,r*.09,'#a8ecdf');
+    // corpicino e bavaglino
+    g.fillStyle='#ffb52e'; g.beginPath(); g.moveTo(x-r*.92,S.tav+r*.2); g.bezierCurveTo(x-r*.96,y+r*1.1,x-r*.6,y+r*.84,x,y+r*.84); g.bezierCurveTo(x+r*.6,y+r*.84,x+r*.96,y+r*1.1,x+r*.92,S.tav+r*.2); g.fill(); g.save(); g.clip(); g.fillStyle='#ffd06b'; for(let q=y+r*1.0;q<S.tav+r*.3;q+=r*.26) g.fillRect(x-r*1.3,q,r*2.6,r*.12); g.restore();
+    g.fillStyle='#fff'; g.beginPath(); g.moveTo(x-r*.5,y+r*.8); g.quadraticCurveTo(x,y+r*1.02,x+r*.5,y+r*.8); g.quadraticCurveTo(x+r*.62,y+r*1.5,x,y+r*1.55); g.quadraticCurveTo(x-r*.62,y+r*1.5,x-r*.5,y+r*.8); g.fill(); star(x,y+r*1.24,r*.15,'#ff7a8a');
+    g.save(); g.translate(x+b.sx*r*.04,y+b.sy*r*.03+r*.9); g.rotate(presa?b.sx*.05:festa?Math.sin(time*9)*.05*m:Math.sin(time*1.3)*.022*m); g.scale(1+b.j*.045,1-b.j*.055); g.translate(0,-r*.9);
+    const s={sx:b.sx,sy:b.sy,m:b.m,mast,gonf:b.gonf,mastica:b.mast>.12,occhi:b.felice>0||(b.mast>0&&b.mast<.75)?'felici':'aperti'};
+    if(festa||f>7) s.bocca='ride'; else if(sforzo){ s.occhi='stretti'; s.bocca='storta'; s.rosso=clamp((f-3.9)*1.2,0,1); s.gonf=.9; } else if(f>=5.5&&f<=7){ s.occhi='tondi'; s.bocca='oh'; s.rosso=clamp(1-(f-5.5)*1.5,0,1); s.sx=0; s.sy=.9; }
+    bebe.testa(r,s); g.restore();
+    for(const n of nubi) if(n.t>0){ g.globalAlpha=.5*Math.sin(n.t*Math.PI); dot(n.x+Math.sin(n.t*7+n.d)*r*.2,n.y,r*(.1+n.t*.24),'#a9d977'); } g.globalAlpha=1;
   }
+  function manine(){ const r=S.br, f=finito, m=calm?0:1, su=(f>1.7&&f<3.9)||f>7?Math.abs(Math.sin(time*10))*r*.5*m:presa?r*.05:0; for(const d of [-1,1]) bebe.manina(S.bx+d*r*(.98-(su?.06:0))+(f>3.9&&f<5.5?Math.sin(time*46)*r*.02:0),S.tav-r*.02-su*(d<0?1:.85),r*.2); }
   function disTavola(){
     g.fillStyle='#ffe3c4'; g.fillRect(0,0,W,H); g.fillStyle='#ffd7ad'; const q=S.br*.62; for(let x=cx%(q*2)-q*2;x<W;x+=q*2) g.fillRect(x,0,q,H);
     // finestra
@@ -270,7 +266,7 @@ const cucina = (()=>{
     disBimbo();
     // tavolo con tovaglia a quadretti
     g.fillStyle='#fff6ea'; g.fillRect(0,S.tav,W,H); g.fillStyle='rgba(255,122,110,.28)'; const c=S.br*.42; for(let x=cx%(c*2)-c*2;x<W;x+=c*2) g.fillRect(x,S.tav,c,H); for(let y=S.tav+c*.5;y<H;y+=c*1.5) g.fillRect(0,y,W,c*.75); g.fillStyle='#e8674f'; g.fillRect(0,S.tav,W,S.br*.06); g.fillStyle='rgba(120,60,20,.12)'; g.fillRect(0,S.tav+S.br*.06,W,S.br*.07);
-    disPiatto(S.tx,S.ty,S.tr,piatto.j);
+    manine(); disPiatto(S.tx,S.ty,S.tr,piatto.j);
     const vivi=P.filter(p=>!p.mangiato||p.eat<1); for(const p of vivi.filter(p=>!p.presa&&!p.mangiato).sort((a,b)=>a.alt-b.alt||a.qz-b.qz)) disegna(p,p.X,p.Y);
     for(const p of vivi) if(p.mangiato) disegna(p,p.X,p.Y,1.05*(1-Math.min(1,p.eat)*.75)); for(const p of vivi) if(p.presa) disegna(p,p.X,p.Y,1.15);
     for(const b of briciole) if(b.d<=0) dot(b.x,b.y,b.r,b.c); disStelle(); guida();

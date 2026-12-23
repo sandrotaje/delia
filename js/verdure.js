@@ -23,7 +23,7 @@ const carota = (()=>{
     {l:5.1,y:.86,skin:['#6a2f97','#a868d2','#3a1259'],gloss:.8,cap:.84,end:'#3f8f3f',slit:['#fff3cf','#7a5a2a','#fbeebf'],juice:['#fff3cf','#f3dfa6','#fbeebf'],bit:'#7a3aa8',hz:[900,1900],wet:.2,big:.9,
       r:t=>(.62+.52*Math.pow(Math.cos(clamp((t-.24)/.76,0,1)*Math.PI/2),1.15)+.0*t)*round(t,.24,.05),face:faceEggplant,top:stem},
   ];
-  let vi=-1, V=VERDURE[0], raccolte=[], trans=null, COTTO=0;
+  let vi=-1, V=VERDURE[0], raccolte=[], trans=null, COTTO=0, luogo=null;
   // il giro (taglio di tutte le verdure, poi cucina) riprende da dove si era arrivati
   try{ const m=JSON.parse(localStorage.getItem('verdure')); if(m&&Array.isArray(m.r)&&m.r.every((q,i)=>q.v===i&&Array.isArray(q.p)&&q.p.length)&&m.r.length<=VERDURE.length){ raccolte=m.r; vi=m.r.length-1; } }catch(e){}
   const salva=()=>{ try{ localStorage.setItem('verdure',JSON.stringify({r:raccolte})); }catch(e){} };
@@ -32,7 +32,8 @@ const carota = (()=>{
   function raccogli(){ const estremo=q=>q[0]<V.l*.04||q[1]>V.l*.96?1:0;   // punta e fondo mostrerebbero la buccia
     const c=sl.map(s=>[s.a/R,s.b/R]).filter(q=>!(V.cap&&q[1]>V.l*V.cap)).map(q=>({q,r:Math.max(V.r(q[0]/V.l),V.r(q[1]/V.l),V.r((q[0]+q[1])/2/V.l))})).sort((a,b)=>(estremo(a.q)-estremo(b.q))||b.r-a.r), n=c.filter(o=>!estremo(o.q)).length||c.length, k=n?[0,Math.floor(n*.3),Math.floor(n*.6)]:[]; const p=k.map(i=>{ let [a,b]=c[i].q; const m=(a+b)/2, d=Math.min(b-a,.5)/2; return [m-d,m+d]; }); raccolte[vi]={v:vi,p:p.length?p:ESEMPIO[vi].p}; salva(); }
   function passa(fn){ if(!trans) trans={t:0,fn}; }
-  function inCucina(rac){ segs=[]; sl=[]; cutting=null; held=null; phase='cucina'; cucina.inizia(rac); }
+  function inCucina(rac){ segs=[]; sl=[]; cutting=null; held=null; phase='cucina'; luogo=cucina; cucina.inizia(rac); }
+  function stanza(q){ segs=[]; sl=[]; phase='cucina'; luogo=q; q.inizia(); }   // le scene dopo il taglio
   const rad = s=>R*V.r(clamp(s/L,0,1));
   const axisY = s=>R*V.y+s*Math.sin(TILT)*1.02;
   const wx = (q,s)=>(s-L/2)*ax[0]+q.off;
@@ -44,11 +45,11 @@ const carota = (()=>{
 
   function fresh(){ vi=(vi+1)%VERDURE.length; V=VERDURE[vi]; L=R*V.l; segs=[{a:0,b:L,off:0,v:0,flash:9}]; sl=[]; leaf=null; roll=0; phase='arriva'; pt=0; cutting=null; nCut=0; free=true; lastS=null; juice=[]; }
   function resize(){
-    cucina.resize();
+    cucina.resize(); pannolino.resize();
     const old=R; R=W>H?Math.min(W*.1,H*.155):Math.min(W*.155,H*.115); L=R*V.l; ox=cx-R*.3; oy=W>H?H*.5:H*.45;
     { const px=ax[0]*ca, py=-ax[1]*cb-ax[0]*sa*sb; AN=Math.atan2(py,px); LEN=Math.hypot(px,py); QR=Math.abs(-ax[0]*sa*cb+ax[1]*sb); }
     for(const q of segs){ q.a*=R/old; q.b*=R/old; q.off*=R/old; } for(const s of sl){ s.a*=R/old; s.b*=R/old; if(s.g) place(s); s.t=9; }
-    juice=[]; spots=[]; marks=[]; cutting=null; id=null; held=null; kn={x:cx,y:H,l:1,o:0}; if(!segs.length&&!sl.length&&phase!=='cucina'){ if(location.hash==='#cucina') inCucina(ESEMPIO); else if(raccolte.length===VERDURE.length) inCucina(raccolte); else fresh(); }
+    juice=[]; spots=[]; marks=[]; cutting=null; id=null; held=null; kn={x:cx,y:H,l:1,o:0}; if(!segs.length&&!sl.length&&phase!=='cucina'){ if(location.hash==='#cucina') inCucina(ESEMPIO); else if(location.hash==='#pannolino') stanza(pannolino); else if(raccolte.length===VERDURE.length) inCucina(raccolte); else fresh(); }
   }
   // punto valido più vicino: niente fettine troppo sottili
   function choose(x,y){
@@ -105,24 +106,24 @@ const carota = (()=>{
   }
   return {
     resize,
-    passa,
+    passa, stanza,
     ricomincia(){ raccolte=[]; salva(); vi=-1; phase='arriva'; fresh(); },
     // usati dalla cucina: raggio (in R), colore del succo e disegno di una fettina qualsiasi, anche cotta
     raggio(p){ const v=VERDURE[p.v]; return Math.max(v.r(p.a/v.l),v.r(p.b/v.l),v.r((p.a+p.b)/2/v.l)); },
     colore: v=>VERDURE[v].juice[0],
     pezzo(p,x,y,n,k,cook){ const v0=V, l0=L; V=VERDURE[p.v]; L=R*V.l; COTTO=clamp(cook,0,1); piece(x,y,n,p.a*R,p.b*R,0,9,k/R); COTTO=0; V=v0; L=l0; },
-    enter(){ id=null; cutting=null; idle=0; if(phase==='cucina') return cucina.enter(); if(phase==='via') pt=Math.max(pt,.61); },
-    down(i,x,y){ if(trans) return; if(phase==='cucina') return cucina.down(i,x,y); id=i; fx=x; fy=y; drag=0; free=true; lastS=null; idle=0; hintT=9; if(phase==='ciotola'&&!bowl.joy) return pick(x,y); if(phase!=='taglia'){ ring(x,y); return note([240*vary(),180],0,.1,.2); } hiss(4200,0,.09,.14,3); note([900,1300],0,.05,.05); },
+    enter(){ id=null; cutting=null; idle=0; if(phase==='cucina') return luogo.enter(); if(phase==='via') pt=Math.max(pt,.61); },
+    down(i,x,y){ if(trans) return; if(phase==='cucina') return luogo.down(i,x,y); id=i; fx=x; fy=y; drag=0; free=true; lastS=null; idle=0; hintT=9; if(phase==='ciotola'&&!bowl.joy) return pick(x,y); if(phase!=='taglia'){ ring(x,y); return note([240*vary(),180],0,.1,.2); } hiss(4200,0,.09,.14,3); note([900,1300],0,.05,.05); },
     move(i,x,y){
-      if(phase==='cucina') return cucina.move(i,x,y);
+      if(phase==='cucina') return luogo.move(i,x,y);
       if(i!==id) return; idle=0; hintT=9; const n=Math.max(1,Math.ceil(Math.hypot(x-fx,y-fy)/(R*.12))), dx=(x-fx)/n, dy=(y-fy)/n;
       if(phase==='taglia') for(let k=1;k<=n;k++) track(fx+dx*k,fy+dy*k,dx,dy); if(held) held.path+=Math.hypot(x-fx,y-fy); fx=x; fy=y;
     },
-    up(i){ if(phase==='cucina') return cucina.up(i); if(i!==id) return;  id=null; if(held) return release(); if(cutting) cutting.want=cutting.want>.3?1.1:-1; else if(drag<R*.16&&phase==='taglia'){ hintT=0; idle=0; } },   // un tocco mostra come si fa
-    key(k){ if(trans) return; if(phase==='cucina') return cucina.key(k); if(phase==='ciotola'&&!held){ const s=sl.find(s=>s.fly===undefined); if(s){ held=s; s.vx=s.vy=0; s.path=R; fx=cx; fy=bowlY(); release(); } return; } if(phase==='taglia'&&!cutting&&segs[0]){ begin(segs[0],segs[0].a+Math.min(R*.5,(segs[0].b-segs[0].a)/2),-1); cutting.want=1.1; } },
+    up(i){ if(phase==='cucina') return luogo.up(i); if(i!==id) return;  id=null; if(held) return release(); if(cutting) cutting.want=cutting.want>.3?1.1:-1; else if(drag<R*.16&&phase==='taglia'){ hintT=0; idle=0; } },   // un tocco mostra come si fa
+    key(k){ if(trans) return; if(phase==='cucina') return luogo.key(k); if(phase==='ciotola'&&!held){ const s=sl.find(s=>s.fly===undefined); if(s){ held=s; s.vx=s.vy=0; s.path=R; fx=cx; fy=bowlY(); release(); } return; } if(phase==='taglia'&&!cutting&&segs[0]){ begin(segs[0],segs[0].a+Math.min(R*.5,(segs[0].b-segs[0].a)/2),-1); cutting.want=1.1; } },
     update(dt0){
       if(trans){ const w=trans.t; trans.t+=dt0/1.05; if(w<.5&&trans.t>=.5){ trans.fn(); hiss(900,0,.2,.3,.8); note([330,660],0,.2,.18); } if(trans.t>=1) trans=null; }
-      if(phase==='cucina') return cucina.update(dt0);
+      if(phase==='cucina') return luogo.update(dt0);
       if(stop>0){ stop-=dt0; dt0*=.06; } const dt=dt0;
       idle+=dt; hintT+=dt; glint+=dt; pt+=dt; shake*=Math.exp(-dt*13);
       // ---- coltello
@@ -157,7 +158,7 @@ const carota = (()=>{
       }
       if(phase==='via'){ bowl.y-=dt*H*2.2*Math.min(1,pt*4); if(pt>.6&&!trans){ raccogli(); if(raccolte.length===VERDURE.length) passa(()=>inCucina(raccolte)); else fresh(); } }
     },
-    draw(){ if(phase==='cucina') cucina.draw(); else disegna(); sipario(); }
+    draw(){ if(phase==='cucina') luogo.draw(); else disegna(); sipario(); }
   };
   // cerchio che copre e scopre la scena
   function sipario(){ if(!trans) return; const a=Math.min(1,trans.t), M=Math.hypot(W,H)*.56; g.fillStyle='#ff8b22'; g.beginPath(); if(a<.5){ const e=a*2; g.arc(cx,H/2,M*e*e*(3-2*e)+1,0,TAU); } else { const e=a*2-1; g.rect(-9,-9,W+18,H+18); g.arc(cx,H/2,M*e*e*(3-2*e)+1,0,TAU,true); } g.fill(); const k=Math.sin(Math.PI*clamp((a-.25)*2,0,1)); if(k>0){ g.save(); g.translate(cx,H/2); face(U*k,true,'#fff'); g.restore(); } }
