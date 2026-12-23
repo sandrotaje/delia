@@ -23,7 +23,16 @@ const carota = (()=>{
     {l:5.1,y:.86,skin:['#6a2f97','#a868d2','#3a1259'],gloss:.8,cap:.84,end:'#3f8f3f',slit:['#fff3cf','#7a5a2a','#fbeebf'],juice:['#fff3cf','#f3dfa6','#fbeebf'],bit:'#7a3aa8',hz:[900,1900],wet:.2,big:.9,
       r:t=>(.62+.52*Math.pow(Math.cos(clamp((t-.24)/.76,0,1)*Math.PI/2),1.15)+.0*t)*round(t,.24,.05),face:faceEggplant,top:stem},
   ];
-  let vi=-1, V=VERDURE[0];
+  let vi=-1, V=VERDURE[0], raccolte=[], trans=null, COTTO=0;
+  // il giro (taglio di tutte le verdure, poi cucina) riprende da dove si era arrivati
+  try{ const m=JSON.parse(localStorage.getItem('verdure')); if(m&&Array.isArray(m.r)&&m.r.every((q,i)=>q.v===i&&Array.isArray(q.p)&&q.p.length)&&m.r.length<=VERDURE.length){ raccolte=m.r; vi=m.r.length-1; } }catch(e){}
+  const salva=()=>{ try{ localStorage.setItem('verdure',JSON.stringify({r:raccolte})); }catch(e){} };
+  const ESEMPIO=[[[1.6,2.05],[2.9,3.35],[4.2,4.65]],[[1.2,1.65],[2.5,2.95],[3.8,4.25]],[[.6,1],[1.2,1.6],[1.8,2.2]],[[1,1.45],[2.1,2.55],[3.2,3.65]]].map((p,v)=>({v,p}));
+  // tre fettine per verdura, le più belle, vanno in cucina
+  function raccogli(){ const estremo=q=>q[0]<V.l*.04||q[1]>V.l*.96?1:0;   // punta e fondo mostrerebbero la buccia
+    const c=sl.map(s=>[s.a/R,s.b/R]).filter(q=>!(V.cap&&q[1]>V.l*V.cap)).map(q=>({q,r:Math.max(V.r(q[0]/V.l),V.r(q[1]/V.l),V.r((q[0]+q[1])/2/V.l))})).sort((a,b)=>(estremo(a.q)-estremo(b.q))||b.r-a.r), n=c.filter(o=>!estremo(o.q)).length||c.length, k=n?[0,Math.floor(n*.3),Math.floor(n*.6)]:[]; const p=k.map(i=>{ let [a,b]=c[i].q; const m=(a+b)/2, d=Math.min(b-a,.5)/2; return [m-d,m+d]; }); raccolte[vi]={v:vi,p:p.length?p:ESEMPIO[vi].p}; salva(); }
+  function passa(fn){ if(!trans) trans={t:0,fn}; }
+  function inCucina(rac){ segs=[]; sl=[]; cutting=null; held=null; phase='cucina'; cucina.inizia(rac); }
   const rad = s=>R*V.r(clamp(s/L,0,1));
   const axisY = s=>R*V.y+s*Math.sin(TILT)*1.02;
   const wx = (q,s)=>(s-L/2)*ax[0]+q.off;
@@ -35,10 +44,11 @@ const carota = (()=>{
 
   function fresh(){ vi=(vi+1)%VERDURE.length; V=VERDURE[vi]; L=R*V.l; segs=[{a:0,b:L,off:0,v:0,flash:9}]; sl=[]; leaf=null; roll=0; phase='arriva'; pt=0; cutting=null; nCut=0; free=true; lastS=null; juice=[]; }
   function resize(){
+    cucina.resize();
     const old=R; R=W>H?Math.min(W*.1,H*.155):Math.min(W*.155,H*.115); L=R*V.l; ox=cx-R*.3; oy=W>H?H*.5:H*.45;
     { const px=ax[0]*ca, py=-ax[1]*cb-ax[0]*sa*sb; AN=Math.atan2(py,px); LEN=Math.hypot(px,py); QR=Math.abs(-ax[0]*sa*cb+ax[1]*sb); }
     for(const q of segs){ q.a*=R/old; q.b*=R/old; q.off*=R/old; } for(const s of sl){ s.a*=R/old; s.b*=R/old; if(s.g) place(s); s.t=9; }
-    juice=[]; spots=[]; marks=[]; cutting=null; id=null; held=null; kn={x:cx,y:H,l:1,o:0}; if(!segs.length&&!sl.length) fresh();
+    juice=[]; spots=[]; marks=[]; cutting=null; id=null; held=null; kn={x:cx,y:H,l:1,o:0}; if(!segs.length&&!sl.length&&phase!=='cucina'){ if(location.hash==='#cucina') inCucina(ESEMPIO); else if(raccolte.length===VERDURE.length) inCucina(raccolte); else fresh(); }
   }
   // punto valido più vicino: niente fettine troppo sottili
   function choose(x,y){
@@ -95,15 +105,24 @@ const carota = (()=>{
   }
   return {
     resize,
-    enter(){ id=null; cutting=null; idle=0; if(phase==='via') fresh(); },
-    down(i,x,y){ id=i; fx=x; fy=y; drag=0; free=true; lastS=null; idle=0; hintT=9; if(phase==='ciotola'&&!bowl.joy) return pick(x,y); if(phase!=='taglia'){ ring(x,y); return note([240*vary(),180],0,.1,.2); } hiss(4200,0,.09,.14,3); note([900,1300],0,.05,.05); },
+    passa,
+    ricomincia(){ raccolte=[]; salva(); vi=-1; phase='arriva'; fresh(); },
+    // usati dalla cucina: raggio (in R), colore del succo e disegno di una fettina qualsiasi, anche cotta
+    raggio(p){ const v=VERDURE[p.v]; return Math.max(v.r(p.a/v.l),v.r(p.b/v.l),v.r((p.a+p.b)/2/v.l)); },
+    colore: v=>VERDURE[v].juice[0],
+    pezzo(p,x,y,n,k,cook){ const v0=V, l0=L; V=VERDURE[p.v]; L=R*V.l; COTTO=clamp(cook,0,1); piece(x,y,n,p.a*R,p.b*R,0,9,k/R); COTTO=0; V=v0; L=l0; },
+    enter(){ id=null; cutting=null; idle=0; if(phase==='cucina') return cucina.enter(); if(phase==='via') pt=Math.max(pt,.61); },
+    down(i,x,y){ if(trans) return; if(phase==='cucina') return cucina.down(i,x,y); id=i; fx=x; fy=y; drag=0; free=true; lastS=null; idle=0; hintT=9; if(phase==='ciotola'&&!bowl.joy) return pick(x,y); if(phase!=='taglia'){ ring(x,y); return note([240*vary(),180],0,.1,.2); } hiss(4200,0,.09,.14,3); note([900,1300],0,.05,.05); },
     move(i,x,y){
+      if(phase==='cucina') return cucina.move(i,x,y);
       if(i!==id) return; idle=0; hintT=9; const n=Math.max(1,Math.ceil(Math.hypot(x-fx,y-fy)/(R*.12))), dx=(x-fx)/n, dy=(y-fy)/n;
       if(phase==='taglia') for(let k=1;k<=n;k++) track(fx+dx*k,fy+dy*k,dx,dy); if(held) held.path+=Math.hypot(x-fx,y-fy); fx=x; fy=y;
     },
-    up(i){ if(i!==id) return;  id=null; if(held) return release(); if(cutting) cutting.want=cutting.want>.3?1.1:-1; else if(drag<R*.16&&phase==='taglia'){ hintT=0; idle=0; } },   // un tocco mostra come si fa
-    key(k){ if(phase==='ciotola'&&!held){ const s=sl.find(s=>s.fly===undefined); if(s){ held=s; s.vx=s.vy=0; s.path=R; fx=cx; fy=bowlY(); release(); } return; } if(phase==='taglia'&&!cutting&&segs[0]){ begin(segs[0],segs[0].a+Math.min(R*.5,(segs[0].b-segs[0].a)/2),-1); cutting.want=1.1; } },
+    up(i){ if(phase==='cucina') return cucina.up(i); if(i!==id) return;  id=null; if(held) return release(); if(cutting) cutting.want=cutting.want>.3?1.1:-1; else if(drag<R*.16&&phase==='taglia'){ hintT=0; idle=0; } },   // un tocco mostra come si fa
+    key(k){ if(trans) return; if(phase==='cucina') return cucina.key(k); if(phase==='ciotola'&&!held){ const s=sl.find(s=>s.fly===undefined); if(s){ held=s; s.vx=s.vy=0; s.path=R; fx=cx; fy=bowlY(); release(); } return; } if(phase==='taglia'&&!cutting&&segs[0]){ begin(segs[0],segs[0].a+Math.min(R*.5,(segs[0].b-segs[0].a)/2),-1); cutting.want=1.1; } },
     update(dt0){
+      if(trans){ const w=trans.t; trans.t+=dt0/1.05; if(w<.5&&trans.t>=.5){ trans.fn(); hiss(900,0,.2,.3,.8); note([330,660],0,.2,.18); } if(trans.t>=1) trans=null; }
+      if(phase==='cucina') return cucina.update(dt0);
       if(stop>0){ stop-=dt0; dt0*=.06; } const dt=dt0;
       idle+=dt; hintT+=dt; glint+=dt; pt+=dt; shake*=Math.exp(-dt*13);
       // ---- coltello
@@ -136,9 +155,13 @@ const carota = (()=>{
         if(!taughtBowl&&pt>.9||idle>HINT_AFTER&&!held&&!bowl.joy){ taughtBowl=true; idle=0; hintT=0; hs=sl.filter(s=>s.fly===undefined).sort((a,b)=>b.h-a.h)[0]||null; if(hs) hs.lv=R*4; }
         if(bowl.joy&&pt>bowl.end+2.2){ phase='via'; pt=0; note([400,900],0,.3,.16); }
       }
-      if(phase==='via'){ bowl.y-=dt*H*2.2*Math.min(1,pt*4); if(pt>.6) fresh(); }
+      if(phase==='via'){ bowl.y-=dt*H*2.2*Math.min(1,pt*4); if(pt>.6&&!trans){ raccogli(); if(raccolte.length===VERDURE.length) passa(()=>inCucina(raccolte)); else fresh(); } }
     },
-    draw(){
+    draw(){ if(phase==='cucina') cucina.draw(); else disegna(); sipario(); }
+  };
+  // cerchio che copre e scopre la scena
+  function sipario(){ if(!trans) return; const a=Math.min(1,trans.t), M=Math.hypot(W,H)*.56; g.fillStyle='#ff8b22'; g.beginPath(); if(a<.5){ const e=a*2; g.arc(cx,H/2,M*e*e*(3-2*e)+1,0,TAU); } else { const e=a*2-1; g.rect(-9,-9,W+18,H+18); g.arc(cx,H/2,M*e*e*(3-2*e)+1,0,TAU,true); } g.fill(); const k=Math.sin(Math.PI*clamp((a-.25)*2,0,1)); if(k>0){ g.save(); g.translate(cx,H/2); face(U*k,true,'#fff'); g.restore(); } }
+  function disegna(){
       const m=calm?0:1, sh=shake*R*.075*m, z=1+shake*.012*m; g.save(); g.translate(cx+Math.sin(time*90)*sh*.4,H/2+Math.cos(time*77)*sh+shake*R*.05*m); g.scale(z,z); g.translate(-cx,-H/2);
       // tagliere
       g.fillStyle='#2bb3a3'; g.fillRect(-20,-20,W+40,H+40); g.save(); g.translate(ox,oy); g.rotate(Math.atan2(-sa*sb,ca)); g.fillStyle='#33bdad'; for(let y=-H*1.2;y<H*1.2;y+=R*1.5) g.fillRect(-W*2-H,y,W*4+H*2,R*.75); g.restore();
@@ -160,8 +183,7 @@ const carota = (()=>{
       if(leaf){ g.save(); g.translate(leaf.x,leaf.y); g.rotate(leaf.a); V.top(R); g.restore(); }
       if(phase==='ciotola'||phase==='via'){ bowlDraw(0); for(const s of inB) inBowl(s); bowlDraw(1); for(const s of air) if(s.fly!==undefined) flying(s); if(held){ slice(held,true); slice(held,false); } guideBowl(); }
       g.restore();
-    }
-  };
+  }
 
   /* ---------- disegno dei pezzi ---------- */
   function shadeOf(t,c=V.skin){ return t>0?mixc(c[0],c[1],Math.min(1,t)):mixc(c[0],c[2],Math.min(1,-t)); }
@@ -184,9 +206,13 @@ const carota = (()=>{
     g.strokeStyle=V.mark; if(V.mark) for(const w of MARKS){ const s=w.s*L; if(s<a+R*.05||s>b-R*.05) continue; const r=rad(s); g.lineWidth=R*.028; g.beginPath(); for(let i=0;i<=6;i++){ const t=w.a+w.l*i/6; g.lineTo(X(s)+side*Math.cos(t)*r*q,Math.sin(t)*r); } g.stroke(); }
     if(len>.4&&b-a>R*.5){ g.strokeStyle='rgba(255,246,230,'+V.gloss+')'; g.lineWidth=R*(.05+V.gloss*.06); g.beginPath(); const s0=a+R*.16, s1=b-R*.16; for(let i=0;i<=N;i++){ const s=mix(s0,s1,i/N); g.lineTo(X(s)+side*rad(s)*q*.55,-rad(s)*.66); } g.stroke(); }
     // faccia tagliata
-    const r=rad(near); if(r>R*.05&&near>0&&near<L){ g.translate(X(near),0); g.scale(Math.max(q,.01),1); V.face(r); g.globalAlpha=.5; g.strokeStyle='#fff'; g.lineWidth=r*.06; g.lineCap='round'; g.beginPath(); g.arc(0,0,r*.74,1.08*Math.PI,1.42*Math.PI); g.stroke(); g.globalAlpha=1; if(flash<.35){ g.globalAlpha=.75*(1-flash/.35); dot(0,0,r,'#fff'); g.globalAlpha=1; } }
+    const r=rad(near); if(r>R*.05&&near>0&&near<L){ g.translate(X(near),0); g.scale(Math.max(q,.01),1); V.face(r); if(COTTO) rosola(r); g.globalAlpha=.5; g.strokeStyle='#fff'; g.lineWidth=r*.06; g.lineCap='round'; g.beginPath(); g.arc(0,0,r*.74,1.08*Math.PI,1.42*Math.PI); g.stroke(); g.globalAlpha=1; if(flash<.35){ g.globalAlpha=.75*(1-flash/.35); dot(0,0,r,'#fff'); g.globalAlpha=1; } }
     else if(near>=L){ g.translate(X(near),0); g.scale(Math.max(q,.01),1); dot(0,0,r,V.end); dot(0,0,r*.4,'#7fae3a'); }
     g.restore();
+  }
+  function rosola(r){ // doratura che cresce: bordo più scuro e segni della padella
+    const c=COTTO, q=g.createRadialGradient(0,0,r*.2,0,0,r); q.addColorStop(0,'rgba(196,110,20,'+.2*c+')'); q.addColorStop(.7,'rgba(178,88,10,'+.38*c+')'); q.addColorStop(1,'rgba(104,44,4,'+.78*c+')'); g.fillStyle=q; g.beginPath(); g.arc(0,0,r,0,TAU); g.fill();
+    if(c>.35){ g.save(); g.beginPath(); g.arc(0,0,r*.93,0,TAU); g.clip(); g.globalAlpha=(c-.35)*.75; g.strokeStyle='#6b2f08'; g.lineWidth=r*.11; g.lineCap='round'; for(const d of [-.46,0,.46]){ g.beginPath(); g.moveTo(-r*.62,d*r-r*.28); g.lineTo(r*.62,d*r+r*.28); g.stroke(); } g.restore(); g.globalAlpha=1; }
   }
   function faceCarrot(r){
     dot(0,0,r,'#f07a14'); dot(0,0,r*.945,'#ffa63d'); dot(0,0,r*.86,'#ffb556');
