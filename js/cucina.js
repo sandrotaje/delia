@@ -24,11 +24,12 @@ const cucina = (()=>{
     S.bx=cx; S.by=v?H*.33:H*.33; S.br=v?Math.min(W*.31,H*.19):H*.225; S.tav=v?H*.625:H*.655;
     if(fase==='versa'||fase==='salta'){ pan.x=S.hx; pan.y=S.hy; }
   }
-  function inizia(rac){
+  function inizia(rac,da){
     P=[]; presa=null; id=null; pronto=false; finito=null; vapore=[]; stelle=[]; nubi=[]; briciole=[]; nVersi=0; fuoco=1; mostrato={};
     ciotole=rac.map((c,i)=>({v:c.v,i,pezzi:c.p.map((q,k)=>({v:c.v,a:q[0],b:q[1],k,cook:0,ang:0,va:0,dir:Math.random()*TAU,h:0,w:0,vx:0,vz:0,x:0,z:0,aria:0,seed:Math.random()*9})),x:0,y:0,a:0,j:0,jv:0,vuota:false,via:0,versa:-1}));
     pan={x:0,y:0,vx:0,vy:0,a:0,j:0,jv:0,fly:0}; piatto={k:0,v:0,j:0,jv:0}; bimbo={m:0,mast:0,gonf:0,sx:0,sy:0,j:0,jv:0,felice:0,n:0};
     vai('versa'); misure();
+    if(da==='tavola'){ P=ciotole.flatMap(c=>c.pezzi); P.forEach((p,i)=>{ p.cook=1; p.volo=1; sistema(p,i,P.length); }); fuoco=0; vai('tavola'); }   // si riprende dalla pappa
   }
   function vai(f){ fase=f; t=0; idle=0; hint=9; presa=null; }
   const lim=(x,a,b)=>clamp(x,a,b);
@@ -148,7 +149,7 @@ const cucina = (()=>{
       if(pan.ft>.3+n*.1&&n<tot){ const p=[...P].filter(p=>p.volo===undefined).sort((a,b)=>dir*(b.x-a.x))[0]; const s=posPadella(p); p.volo=0; p.x0=s[0]; p.y0=s[1]; p.lay=n; sistema(p,n,tot); } }
     else { pan.x+=(dir<0?1:-1)*W*1.5*dt; pan.y-=H*.25*dt; pan.a*=Math.exp(-dt*5); }
     for(const p of P) if(p.volo!==undefined&&p.volo<1){ p.volo=Math.min(1,p.volo+dt/.36); p.ang+=dt*9; if(p.volo===1){ p.ang=0; piatto.jv+=2.4; note([360*vary(),190],0,.05,.35); hiss(1900,0,.03,.4,1); buzz(7); } }
-    if(pan.ft>fine+.95){ pan.fly=2; if(!pan.fatto){ pan.fatto=true; [659,784,1047].forEach((f,i)=>note([f],i*.09,.35,.2,'triangle')); carota.passa(()=>{ vai('tavola'); for(const p of P){ p.X=0; p.Y=0; p.torna=1; } }); } }
+    if(pan.ft>fine+.95){ pan.fly=2; if(!pan.fatto){ pan.fatto=true; [659,784,1047].forEach((f,i)=>note([f],i*.09,.35,.2,'triangle')); carota.passa(()=>{ vai('tavola'); carota.segna('tavola'); for(const p of P){ p.X=0; p.Y=0; p.torna=1; } }); } }
   }
   // posto di ogni pezzo nel piatto: un giro esterno, uno interno, uno in cima
   function sistema(p,i,tot){ const e=Math.min(7,Math.ceil(tot*.55)), a=i<e?i/e*TAU+.4:(i-e)/Math.max(1,tot-e-1)*TAU, q=i<e?.56:i===tot-1?0:.24; p.qx=Math.cos(a)*q; p.qz=Math.sin(a)*q; p.alt=i<e?0:i===tot-1?.17:.09; }

@@ -53,7 +53,7 @@ const pannolino = (()=>{
         for(const q of [.45,.72]) if(w<q&&N.messo>=q){ hiss(3200,0,.05,.9,.9); note([q<.5?620:830,q<.5?760:1040],.03,.12,.25,'triangle'); corpoV+=3; buzz(16); brilla(S.px+(q<.5?-1:1)*S.r*.95,S.py-S.r*.35,5); }
         if(N.messo>1.1){ vai('festa'); ride=9; gamV+=12; bebe.risata(); confetti(S.px,S.py-S.r,30,['#ffd23f','#7fd6ff','#ffffff','#ff8fb0','#8be0a8']); [523,659,784,1047,1319].forEach((f,i)=>note([f],i*.1,.5,.22,'triangle')); buzz([20,40,20,40,40]); } }
     }
-    if(fase==='festa'){ if(Math.random()<dt*6) stelle.push({cuore:true,x:S.x+(Math.random()-.5)*S.r*4,y:S.y+S.r*(1-Math.random()*1.4),vx:0,vy:-S.r*2,t:0,r:S.r*(.13+Math.random()*.12)}); gamV+=Math.sin(time*13)*70*dt; if(t>1.5&&t-dt<=1.5) bebe.risata(); if(t>3.6&&!finito){ finito=true; carota.passa(()=>carota.ricomincia()); } }
+    if(fase==='festa'){ if(Math.random()<dt*6) stelle.push({cuore:true,x:S.x+(Math.random()-.5)*S.r*4,y:S.y+S.r*(1-Math.random()*1.4),vx:0,vy:-S.r*2,t:0,r:S.r*(.13+Math.random()*.12)}); gamV+=Math.sin(time*13)*70*dt; if(t>1.5&&t-dt<=1.5) bebe.risata(); if(t>3.6&&!finito){ finito=true; carota.passa(()=>carota.stanza(passeggiata)); } }
     const o=presa||(fase==='pulito'&&N.messo<0?N:fase==='sporco'&&!D.su?D:null), gx=o?o.x-S.x:0, gy=o?o.y-S.y:S.r*(D.su?3:0), gl=Math.max(S.r,Math.hypot(gx,gy)), f=1-Math.exp(-dt*8); sg[0]+=(gx/gl-sg[0])*f; sg[1]+=(gy/gl-sg[1])*f;
     for(const l of [stelle,nubi]) for(const s of l) s.t+=dt*(l===nubi?.7:1.15); for(const s of stelle){ s.x+=s.vx*dt; s.y+=s.vy*dt; if(!s.cuore) s.vy+=S.r*5*dt; } for(const n of nubi) n.y-=S.r*.9*dt;
     stelle=stelle.filter(s=>s.t<1); nubi=nubi.filter(s=>s.t<1);

@@ -24,16 +24,20 @@ const carota = (()=>{
       r:t=>(.62+.52*Math.pow(Math.cos(clamp((t-.24)/.76,0,1)*Math.PI/2),1.15)+.0*t)*round(t,.24,.05),face:faceEggplant,top:stem},
   ];
   let vi=-1, V=VERDURE[0], raccolte=[], trans=null, COTTO=0, luogo=null;
-  // il giro (taglio di tutte le verdure, poi cucina) riprende da dove si era arrivati
-  try{ const m=JSON.parse(localStorage.getItem('verdure')); if(m&&Array.isArray(m.r)&&m.r.every((q,i)=>q.v===i&&Array.isArray(q.p)&&q.p.length)&&m.r.length<=VERDURE.length){ raccolte=m.r; vi=m.r.length-1; } }catch(e){}
-  const salva=()=>{ try{ localStorage.setItem('verdure',JSON.stringify({r:raccolte})); }catch(e){} };
+  // la storia riprende da dove si era arrivati: r = verdure già tagliate, s = scena
+  const SCENE={cucina:q=>inCucina(q),tavola:q=>inCucina(q,'tavola'),sporco:()=>stanza(pannolino),bagnetto:()=>stanza(bagnetto),pulito:()=>stanza(pannolino,'pulito'),vesti:()=>stanza(passeggiata),strada:()=>stanza(passeggiata,'strada'),nanna:()=>stanza(nanna)};
+  const prova=SCENE.hasOwnProperty(location.hash.slice(1))?location.hash.slice(1):location.hash==='#pannolino'?'sporco':location.hash==='#passeggiata'?'vesti':null;   // scorciatoie per provare una scena, senza toccare il salvataggio
+  let scena=null;
+  try{ const m=JSON.parse(localStorage.getItem('verdure')); if(!prova&&m&&Array.isArray(m.r)&&m.r.every((q,i)=>q.v===i&&Array.isArray(q.p)&&q.p.length)&&m.r.length<=VERDURE.length){ raccolte=m.r; vi=m.r.length-1; if(raccolte.length===VERDURE.length) scena=SCENE.hasOwnProperty(m.s)?m.s:'cucina'; } }catch(e){}
+  const salva=()=>{ if(!prova) try{ localStorage.setItem('verdure',JSON.stringify({r:raccolte,s:scena})); }catch(e){} };
+  function segna(n){ if(n===null){ raccolte=[]; scena=null; } else scena=n; salva(); }
   const ESEMPIO=[[[1.6,2.05],[2.9,3.35],[4.2,4.65]],[[1.2,1.65],[2.5,2.95],[3.8,4.25]],[[.6,1],[1.2,1.6],[1.8,2.2]],[[1,1.45],[2.1,2.55],[3.2,3.65]]].map((p,v)=>({v,p}));
   // tre fettine per verdura, le più belle, vanno in cucina
   function raccogli(){ const estremo=q=>q[0]<V.l*.04||q[1]>V.l*.96?1:0;   // punta e fondo mostrerebbero la buccia
     const c=sl.map(s=>[s.a/R,s.b/R]).filter(q=>!(V.cap&&q[1]>V.l*V.cap)).map(q=>({q,r:Math.max(V.r(q[0]/V.l),V.r(q[1]/V.l),V.r((q[0]+q[1])/2/V.l))})).sort((a,b)=>(estremo(a.q)-estremo(b.q))||b.r-a.r), n=c.filter(o=>!estremo(o.q)).length||c.length, k=n?[0,Math.floor(n*.3),Math.floor(n*.6)]:[]; const p=k.map(i=>{ let [a,b]=c[i].q; const m=(a+b)/2, d=Math.min(b-a,.5)/2; return [m-d,m+d]; }); raccolte[vi]={v:vi,p:p.length?p:ESEMPIO[vi].p}; salva(); }
   function passa(fn){ if(!trans) trans={t:0,fn}; }
-  function inCucina(rac){ segs=[]; sl=[]; cutting=null; held=null; phase='cucina'; luogo=cucina; cucina.inizia(rac); }
-  function stanza(q,da){ segs=[]; sl=[]; phase='cucina'; luogo=q; q.inizia(da); }   // le scene dopo il taglio
+  function inCucina(rac,da){ segs=[]; sl=[]; cutting=null; held=null; phase='cucina'; luogo=cucina; cucina.inizia(rac,da); segna(da||'cucina'); }
+  function stanza(q,da){ segs=[]; sl=[]; phase='cucina'; luogo=q; q.inizia(da); segna(da||(q===pannolino?'sporco':q===bagnetto?'bagnetto':q===passeggiata?'vesti':'nanna')); }   // le scene dopo il taglio
   const rad = s=>R*V.r(clamp(s/L,0,1));
   const axisY = s=>R*V.y+s*Math.sin(TILT)*1.02;
   const wx = (q,s)=>(s-L/2)*ax[0]+q.off;
@@ -45,11 +49,11 @@ const carota = (()=>{
 
   function fresh(){ vi=(vi+1)%VERDURE.length; V=VERDURE[vi]; L=R*V.l; segs=[{a:0,b:L,off:0,v:0,flash:9}]; sl=[]; leaf=null; roll=0; phase='arriva'; pt=0; cutting=null; nCut=0; free=true; lastS=null; juice=[]; }
   function resize(){
-    cucina.resize(); bagnetto.resize(); pannolino.resize();
+    cucina.resize(); bagnetto.resize(); pannolino.resize(); passeggiata.resize(); nanna.resize();
     const old=R; R=W>H?Math.min(W*.1,H*.155):Math.min(W*.155,H*.115); L=R*V.l; ox=cx-R*.3; oy=W>H?H*.5:H*.45;
     { const px=ax[0]*ca, py=-ax[1]*cb-ax[0]*sa*sb; AN=Math.atan2(py,px); LEN=Math.hypot(px,py); QR=Math.abs(-ax[0]*sa*cb+ax[1]*sb); }
     for(const q of segs){ q.a*=R/old; q.b*=R/old; q.off*=R/old; } for(const s of sl){ s.a*=R/old; s.b*=R/old; if(s.g) place(s); s.t=9; }
-    juice=[]; spots=[]; marks=[]; cutting=null; id=null; held=null; kn={x:cx,y:H,l:1,o:0}; if(!segs.length&&!sl.length&&phase!=='cucina'){ if(location.hash==='#cucina') inCucina(ESEMPIO); else if(location.hash==='#bagnetto') stanza(bagnetto); else if(location.hash==='#pannolino') stanza(pannolino); else if(raccolte.length===VERDURE.length) inCucina(raccolte); else fresh(); }
+    juice=[]; spots=[]; marks=[]; cutting=null; id=null; held=null; kn={x:cx,y:H,l:1,o:0}; if(!segs.length&&!sl.length&&phase!=='cucina'){ if(prova) SCENE[prova](ESEMPIO); else if(scena) SCENE[scena](raccolte); else fresh(); }
   }
   // punto valido più vicino: niente fettine troppo sottili
   function choose(x,y){
@@ -106,8 +110,8 @@ const carota = (()=>{
   }
   return {
     resize,
-    passa, stanza,
-    ricomincia(){ raccolte=[]; salva(); vi=-1; phase='arriva'; fresh(); },
+    passa, stanza, segna,
+    ricomincia(){ segna(null); vi=-1; phase='arriva'; fresh(); },
     // usati dalla cucina: raggio (in R), colore del succo e disegno di una fettina qualsiasi, anche cotta
     raggio(p){ const v=VERDURE[p.v]; return Math.max(v.r(p.a/v.l),v.r(p.b/v.l),v.r((p.a+p.b)/2/v.l)); },
     colore: v=>VERDURE[v].juice[0],
